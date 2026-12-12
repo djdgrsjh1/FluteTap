@@ -3,14 +3,20 @@ package com.flutetap.app.core
 import kotlin.math.abs
 
 /**
- * 音高到“竖笛七个音”的映射。
- * 乐器只有 do re mi fa so la ti（第 8 键为高音 do），
- * 所以任何旋律都要折叠到这条大调音阶上。
+ * 音高到“七键竖笛”的映射。
+ *
+ * 琴键是固定的大调七音（do re mi fa so la ti），所以任何旋律都要先判断
+ * 这首歌最接近哪个大调，再折叠到 1..7 —— 相当于自动帮你选了一个转调。
  */
 object Scale {
 
     private val MAJOR = intArrayOf(0, 2, 4, 5, 7, 9, 11)
     private val NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+
+    /** Krumhansl-Kessler 大调音级轮廓，用来判断调性。 */
+    private val MAJOR_PROFILE = doubleArrayOf(
+        6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88
+    )
 
     /** 返回 1..7，对应唱名 do..ti。 */
     fun degreeOfPitch(pitch: Int, rootPc: Int): Int {
@@ -29,16 +35,28 @@ object Scale {
     }
 
     /**
-     * @param refPitch 整首曲子的中位音高，用来判断“这个 do 是不是高八度”。
-     * @return 1..8
+     * 用 12 个音级的总权重（一般按持续时间累计）猜主音。
+     * @param hist 长度 12，hist[0] 是 C 的权重
      */
-    fun keyOf(pitch: Int, rootPc: Int, useOctaveKey: Boolean, refPitch: Int): Int {
-        val degree = degreeOfPitch(pitch, rootPc)
-        if (useOctaveKey && degree == 1 && pitch - refPitch >= 11) return 8
-        return degree
+    fun detectRoot(hist: DoubleArray): Int {
+        if (hist.size < 12) return 0
+        var sum = 0.0
+        for (v in hist) sum += v
+        if (sum <= 0.0) return 0
+        var best = 0
+        var bestScore = -1.0
+        for (r in 0 until 12) {
+            var s = 0.0
+            for (i in 0 until 12) {
+                s += hist[(r + i) % 12] * MAJOR_PROFILE[i]
+            }
+            if (s > bestScore) {
+                bestScore = s
+                best = r
+            }
+        }
+        return best
     }
-
-    fun hzToPitch(hz: Double): Double = 69.0 + 12.0 * (Math.log(hz / 440.0) / Math.log(2.0))
 
     fun noteName(pc: Int): String = NAMES[((pc % 12) + 12) % 12]
 }

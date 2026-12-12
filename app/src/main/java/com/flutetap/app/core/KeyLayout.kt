@@ -7,15 +7,13 @@ import android.os.Build
 import android.view.WindowManager
 
 /**
- * 八个按键的坐标，全部按屏幕比例（0..1）保存，
- * 这样换分辨率、换横竖屏都不需要重新校准。
+ * 七个按键的坐标，按屏幕比例（0..1）保存，换分辨率不用重新校准。
  *
- * 默认值来自参考截图 2059x927 上量出的七个按键圆心，
- * 第 8 键为按等间距推算的位置（截图里被角色挡住了 / 不在画面内），
- * 若实际位置不同，进“校准”页面点一遍即可。
+ * 默认值是从参考截图（2059x927）上量出来的七个圆心：
+ * 七个键等间距排列，实测间距约 0.0829。
  */
 object KeyLayout {
-    const val COUNT = 8
+    const val COUNT = 7
 
     private const val FILE = "flute_keys"
     private const val KEY = "values"
@@ -27,8 +25,7 @@ object KeyLayout {
         0.4998f, 0.7978f,
         0.5815f, 0.7980f,
         0.6634f, 0.7974f,
-        0.7450f, 0.7983f,
-        0.8279f, 0.7980f
+        0.7450f, 0.7983f
     )
 
     private fun prefs(c: Context) =
@@ -76,7 +73,7 @@ object KeyLayout {
         }
     }
 
-    /** 取第 key 个按键（1..8）的屏幕像素坐标。 */
+    /** 取第 key 个按键（1..7）的屏幕像素坐标。 */
     fun px(ctx: Context, values: FloatArray, key: Int): PointF {
         val size = realSize(ctx)
         var k = key

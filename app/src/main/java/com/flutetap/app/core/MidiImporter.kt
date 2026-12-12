@@ -188,13 +188,18 @@ object MidiImporter {
         return out
     }
 
-    /** 把音符合并成单声部事件，并写成数字谱文本。 */
-    fun toNotation(notes: List<Note>, rootPc: Int, stepMs: Int, useOctaveKey: Boolean): String {
+    /** 把音符合并成单声部事件，猜出调性后写成数字谱文本。 */
+    fun toNotation(notes: List<Note>, stepMs: Int): String {
         if (notes.isEmpty()) return ""
         val mono = toMonophonic(notes)
         if (mono.isEmpty()) return ""
-        val pitches = mono.map { it.pitch }.sorted()
-        val ref = pitches[pitches.size / 2]
+
+        val hist = DoubleArray(12)
+        for (n in mono) {
+            hist[((n.pitch % 12) + 12) % 12] += n.durMs.toDouble().coerceAtLeast(30.0)
+        }
+        val rootPc = Scale.detectRoot(hist)
+
         val t0 = mono.first().startMs
         val events = ArrayList<TapEvent>(mono.size)
         var lastStep = -1
@@ -202,10 +207,11 @@ object MidiImporter {
             var step = ((n.startMs - t0) / stepMs.toLong()).toInt()
             if (step <= lastStep) step = lastStep + 1
             lastStep = step
-            val key = Scale.keyOf(n.pitch, rootPc, useOctaveKey, ref)
-            events.add(TapEvent(intArrayOf(key), step))
+            events.add(TapEvent(intArrayOf(Scale.degreeOfPitch(n.pitch, rootPc)), step))
         }
-        return NotationParser.render(events)
+        if (events.isEmpty()) return ""
+        val header = "// ${Scale.noteName(rootPc)} 大调\n"
+        return header + NotationParser.render(events)
     }
 
     private fun toMonophonic(notes: List<Note>): List<Note> {

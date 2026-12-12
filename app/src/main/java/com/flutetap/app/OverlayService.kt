@@ -23,8 +23,10 @@ import androidx.core.content.ContextCompat
 import com.flutetap.app.core.KeyLayout
 import com.flutetap.app.core.NotationParser
 import com.flutetap.app.core.PlayConfig
+import com.flutetap.app.core.PlayMode
 import com.flutetap.app.core.Player
 import com.flutetap.app.core.Prefs
+import com.flutetap.app.core.ScoreItem
 import com.flutetap.app.core.ScoreStore
 
 class OverlayService : Service(), Player.Listener {
@@ -50,7 +52,7 @@ class OverlayService : Service(), Player.Listener {
             try {
                 ctx.startService(i)
             } catch (e: Exception) {
-                // 服务未在运行时忽略
+                // 服务没在跑，忽略
             }
         }
     }
@@ -64,8 +66,10 @@ class OverlayService : Service(), Player.Listener {
     private var tvProgress: TextView? = null
     private var bar: ProgressBar? = null
     private var btnPlay: TextView? = null
+    private var btnMode: TextView? = null
 
     private var scoreId: String = ""
+    private var playMode: PlayMode = PlayMode.SINGLE_LOOP
     private var dragDx = 0f
     private var dragDy = 0f
 
@@ -73,6 +77,7 @@ class OverlayService : Service(), Player.Listener {
         super.onCreate()
         startForeground(NOTIFY_ID, buildNotification())
         Player.listener = this
+        playMode = PlayMode.fromInt(Prefs.playMode(this))
         showPanel()
         scoreId = Prefs.lastScoreId(this)
         loadScore(false)
@@ -153,12 +158,26 @@ class OverlayService : Service(), Player.Listener {
         tvProgress = view.findViewById(R.id.tvProgress)
         bar = view.findViewById(R.id.progressBar)
         btnPlay = view.findViewById(R.id.btnPlay)
+        btnMode = view.findViewById(R.id.btnMode)
+
+        btnMode?.text = playMode.shortLabel
 
         view.findViewById<View>(R.id.btnPlay).setOnClickListener { Player.toggle() }
         view.findViewById<View>(R.id.btnStop).setOnClickListener { Player.stop() }
         view.findViewById<View>(R.id.btnClose).setOnClickListener { stopSelf() }
         view.findViewById<View>(R.id.btnSlower).setOnClickListener { applyStep(-20) }
         view.findViewById<View>(R.id.btnFaster).setOnClickListener { applyStep(20) }
+
+        view.findViewById<View>(R.id.btnNext).setOnClickListener {
+            if (nextScore()) Player.start()
+        }
+
+        view.findViewById<View>(R.id.btnMode).setOnClickListener {
+            playMode = playMode.next()
+            Prefs.setPlayMode(this, playMode.ordinal)
+            btnMode?.text = playMode.shortLabel
+            tvName?.text = currentNameWithMode()
+        }
 
         view.findViewById<View>(R.id.dragHandle).setOnTouchListener { _, e ->
             val p = params ?: return@setOnTouchListener false
@@ -187,6 +206,11 @@ class OverlayService : Service(), Player.Listener {
         }
     }
 
+    private fun currentNameWithMode(): String {
+        val item = ScoreStore.get(this, scoreId)
+        return item?.name ?: "未选择乐谱"
+    }
+
     private fun applyStep(delta: Int) {
         val playing = Player.isPlaying
         if (playing) Player.pause()
@@ -202,7 +226,6 @@ class OverlayService : Service(), Player.Listener {
         tvName?.text = item?.name ?: "未选择乐谱"
         tvStep?.text = "${Prefs.stepMs(this)}ms"
         if (item == null) {
-            Player.prepare(emptyList(), NotationParser.parse(""), PlayConfig(300, 60, 0, false))
             tvProgress?.text = "0 / 0"
             bar?.progress = 0
             return
@@ -211,17 +234,37 @@ class OverlayService : Service(), Player.Listener {
         val cfg = PlayConfig(
             Prefs.stepMs(this),
             Prefs.holdMs(this),
-            Prefs.jitterMs(this),
-            Prefs.loop(this)
+            Prefs.jitterMs(this)
         )
         val values = KeyLayout.load(this)
         val pts = ArrayList<PointF?>(KeyLayout.COUNT)
         for (k in 1..KeyLayout.COUNT) {
             pts.add(KeyLayout.px(this, values, k))
         }
-        Player.prepare(pts, parsed, cfg, keepIndex)
+        Player.prepare(item.id, pts, parsed, cfg, keepIndex)
         tvProgress?.text = "0 / ${parsed.noteCount}"
         bar?.progress = 0
+    }
+
+    /** 切到下一首：顺序=列表下一首，随机=任意别的，单曲=不动。 */
+    private fun nextScore(): Boolean {
+        val all = ScoreStore.list(this)
+        if (all.isEmpty()) return false
+
+        val next: ScoreItem? = when (playMode) {
+            PlayMode.RANDOM -> {
+                if (all.size == 1) all[0] else all.filter { it.id != scoreId }.random()
+            }
+            else -> {
+                val idx = all.indexOfFirst { it.id == scoreId }
+                all[(if (idx >= 0) idx + 1 else 0) % all.size]
+            }
+        }
+        if (next == null) return false
+        scoreId = next.id
+        Prefs.setLastScoreId(this, next.id)
+        loadScore(false)
+        return true
     }
 
     override fun onStateChanged(playing: Boolean) {
@@ -235,6 +278,14 @@ class OverlayService : Service(), Player.Listener {
 
     override fun onFinish() {
         btnPlay?.text = "▶"
+        when (playMode) {
+            PlayMode.SINGLE_LOOP -> {
+                Player.start()
+            }
+            PlayMode.SEQUENTIAL, PlayMode.RANDOM -> {
+                if (nextScore()) Player.start()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -245,7 +296,7 @@ class OverlayService : Service(), Player.Listener {
             try {
                 wm?.removeView(v)
             } catch (e: Exception) {
-                // 已经移除
+                // 已经移除了
             }
         }
         panel = null

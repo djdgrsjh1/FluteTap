@@ -39,7 +39,7 @@
         android:layout_marginRight="16dp"
         android:layout_marginBottom="8dp"
         android:lineSpacingExtra="2dp"
-        android:text="按顺序点击参考图里 1 号到 8 号按键的中心。点错了就按“重来”。"
+        android:text="按顺序点击参考图里 1 号到 7 号按键的中心。点错了就按“重来”。"
         android:textColor="@color/textDim"
         android:textSize="12sp" />
 
@@ -57,7 +57,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:text="已记录 0 / 8"
+        android:text="已记录 0 / 7"
         android:textColor="@color/accent"
         android:textSize="14sp"
         android:textStyle="bold" />

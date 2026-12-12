@@ -8,8 +8,8 @@ import com.flutetap.app.TapAccessibilityService
 import kotlin.random.Random
 
 /**
- * 演奏调度：把“第几步按哪个键”换算成毫秒时间轴，按顺序下发点击。
- * 单独一个 HandlerThread 计时，避免主线程卡顿导致节奏漂移。
+ * 一首曲子的播放调度：把“第几步按哪个键”换成毫秒时间轴，按顺序点。
+ * 放完之后不再自己循环，交给 OverlayService 根据播放模式决定下一首。
  */
 object Player {
 
@@ -27,8 +27,9 @@ object Player {
 
     private var timeline: List<Pair<Long, IntArray>> = emptyList()
     private var points: List<PointF?> = emptyList()
-    private var cfg = PlayConfig(300, 60, 10, false)
+    private var cfg = PlayConfig(260, 55, 10)
     private var index = 0
+    private var songId: String = ""
 
     @Volatile
     var isPlaying: Boolean = false
@@ -38,15 +39,24 @@ object Player {
     var total: Int = 0
         private set
 
-    fun prepare(keyPoints: List<PointF?>, parsed: ParsedScore, config: PlayConfig, keepIndex: Boolean = false) {
+    fun prepare(
+        id: String,
+        keyPoints: List<PointF?>,
+        parsed: ParsedScore,
+        config: PlayConfig,
+        keepIndex: Boolean = false
+    ) {
         points = keyPoints
         cfg = config
+        songId = id
         timeline = parsed.events
             .map { Pair(it.step.toLong() * config.stepMs, it.keys) }
             .sortedBy { it.first }
         total = timeline.size
         index = if (keepIndex) index.coerceIn(0, (total - 1).coerceAtLeast(0)) else 0
     }
+
+    fun currentSongId(): String = songId
 
     fun start() {
         if (timeline.isEmpty() || isPlaying) return
@@ -90,7 +100,7 @@ object Player {
 
             val ev = timeline.getOrNull(index)
             if (ev == null) {
-                scheduleNextRoundOrFinish()
+                finish()
                 return
             }
 
@@ -124,7 +134,7 @@ object Player {
 
             val next = timeline.getOrNull(index)
             if (next == null) {
-                scheduleNextRoundOrFinish()
+                finish()
             } else {
                 var delay = next.first - ev.first
                 if (cfg.jitterMs > 0) {
@@ -136,17 +146,10 @@ object Player {
         }
     }
 
-    private fun scheduleNextRoundOrFinish() {
-        if (cfg.loop && timeline.isNotEmpty()) {
-            index = 0
-            val gap = (cfg.stepMs.toLong() * 2L).coerceAtLeast(200L)
-            notifyProgress(0)
-            worker.postDelayed(tick, gap)
-        } else {
-            isPlaying = false
-            index = 0
-            notifyState(false)
-            main.post { listener?.onFinish() }
-        }
+    private fun finish() {
+        isPlaying = false
+        index = 0
+        notifyState(false)
+        main.post { listener?.onFinish() }
     }
 }

@@ -9,7 +9,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.flutetap.app.core.AudioImporter
 import com.flutetap.app.core.PitchTracker
-import com.flutetap.app.core.Prefs
 
 class TranscribeActivity : AppCompatActivity() {
 
@@ -17,14 +16,18 @@ class TranscribeActivity : AppCompatActivity() {
         const val EXTRA_URI = "uri"
     }
 
+    @Volatile
     private var cancelled = false
+
     private lateinit var tvStatus: TextView
+    private lateinit var tvDetail: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transcribe)
 
         tvStatus = findViewById(R.id.tvStatus)
+        tvDetail = findViewById(R.id.tvDetail)
 
         findViewById<View>(R.id.btnCancel).setOnClickListener {
             cancelled = true
@@ -45,14 +48,8 @@ class TranscribeActivity : AppCompatActivity() {
                 val decoded = AudioImporter.decode(this, uri)
                 if (cancelled) return@Thread
 
-                setStatus("正在识别旋律音高…")
-                val result = PitchTracker.transcribe(
-                    decoded.samples,
-                    decoded.sampleRate,
-                    Prefs.rootPc(this),
-                    Prefs.stepMs(this),
-                    Prefs.useOctaveKey(this)
-                )
+                setStatus("正在识别旋律（约 3~8 秒）…")
+                val result = PitchTracker.transcribe(decoded.samples, decoded.sampleRate)
                 if (cancelled) return@Thread
 
                 runOnUiThread {
@@ -60,11 +57,16 @@ class TranscribeActivity : AppCompatActivity() {
                     if (result.noteCount == 0) {
                         Toast.makeText(
                             this,
-                            "没有识别到清晰旋律，换一首单声部更明显的歌试试",
+                            "没识别到清晰旋律，换一首单声部更明显的歌试试",
                             Toast.LENGTH_LONG
                         ).show()
                         finish()
                     } else {
+                        Toast.makeText(
+                            this,
+                            "识别 ${result.noteCount} 个音 · ${result.rootName} 调 · 约 ${result.gridMs}ms/格",
+                            Toast.LENGTH_LONG
+                        ).show()
                         startActivity(
                             Intent(this, EditorActivity::class.java)
                                 .putExtra(EditorActivity.EXTRA_NAME, "音频转谱")

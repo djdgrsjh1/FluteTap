@@ -63,7 +63,7 @@
         android:layout_marginTop="10dp"
         android:layout_marginRight="16dp"
         android:lineSpacingExtra="2dp"
-        android:text="数字 1-8 = 八个按键   ·   空格 = 停一拍   ·   - = 延长一拍   ·   (135) = 同时按多个   ·   | 和换行不占时间"
+        android:text="数字 1-7 = 七个按键   ·   空格 = 停一拍   ·   - = 延长一拍   ·   (135) = 同时按多个   ·   | 和换行不占时间"
         android:textColor="@color/textDim"
         android:textSize="11sp" />
 

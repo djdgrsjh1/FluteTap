@@ -194,14 +194,13 @@
                 android:max="40"
                 android:progress="10" />
 
-            <CheckBox
-                android:id="@+id/cbLoop"
-                android:layout_width="wrap_content"
+            <TextView
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="循环播放"
-                android:textColor="@color/textPrimary"
-                android:textSize="13sp" />
+                android:layout_marginTop="6dp"
+                android:text="暂停、下一首、单曲/顺序/随机 都在悬浮窗上点，不用回这里设置。"
+                android:textColor="@color/textDim"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- 乐谱 -->
@@ -324,7 +323,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="当前使用默认坐标（取自参考截图，第 8 键为推算值）"
+                android:text="当前使用默认坐标（取自参考截图），第一次用建议校准一次"
                 android:textColor="@color/textDim"
                 android:textSize="12sp" />
 
@@ -334,7 +333,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="重新校准 8 个按键" />
+                android:text="重新校准 7 个按键" />
         </LinearLayout>
 
         <Button

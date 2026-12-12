@@ -1,17 +1,17 @@
 package com.flutetap.app.core
 
 /**
- * 数字简谱解析。
+ * 数字简谱解析（七个键版本）。
  *
- * 规则（写进界面说明，解析严格按此执行）：
- *  1..8  按第 1~8 个键，每个占一格
- *  0     休止一格（与空格等价）
+ * 规则：
+ *  1..7  按第 1~7 个键，每个占一格
+ *  0     休止一格
  *  空格   休止一格
  *  -     延长一格（把下一个音往后推一格）
  *  (135) 同时按下 1、3、5，整组算一格
  *  |     小节线，不占时间
  *  换行   不影响时间，仅用于排版
- *  //    行注释
+ *  //    行注释（音频转谱生成的速度提示就写在这里）
  */
 object NotationParser {
 
@@ -26,7 +26,7 @@ object NotationParser {
         while (i < text.length) {
             val c = text[i]
             when {
-                c in '1'..'8' -> {
+                c in '1'..'7' -> {
                     events.add(TapEvent(intArrayOf(c - '0'), step))
                     step++
                     i++
@@ -37,8 +37,10 @@ object NotationParser {
                     i++
                 }
 
-                c == '9' -> {
-                    if (errors.size < MAX_ERRORS) errors.add("第 ${i + 1} 个字符“9”不是有效按键，已跳过")
+                c == '8' || c == '9' -> {
+                    if (errors.size < MAX_ERRORS) {
+                        errors.add("“$c”不是有效按键，这把琴只有 1-7 六个音，已跳过")
+                    }
                     i++
                 }
 
@@ -51,13 +53,13 @@ object NotationParser {
                         val inner = text.substring(i + 1, close)
                         val keys = ArrayList<Int>()
                         for (ch in inner) {
-                            if (ch in '1'..'8') {
+                            if (ch in '1'..'7') {
                                 val k = ch - '0'
                                 if (!keys.contains(k)) keys.add(k)
                             }
                         }
                         if (keys.isEmpty()) {
-                            if (errors.size < MAX_ERRORS) errors.add("括号里没有按键，已跳过")
+                            if (errors.size < MAX_ERRORS) errors.add("括号里没有有效按键，已跳过")
                         } else {
                             val arr = IntArray(keys.size)
                             for (j in keys.indices) arr[j] = keys[j]

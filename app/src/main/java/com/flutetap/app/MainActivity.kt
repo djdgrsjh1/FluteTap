@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -38,7 +37,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
     private lateinit var tvCalibState: TextView
     private lateinit var llScores: LinearLayout
-    private lateinit var cbLoop: CheckBox
 
     private val pickText = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importText(uri)
@@ -75,7 +73,6 @@ class MainActivity : AppCompatActivity() {
         tvEmpty = findViewById(R.id.tvEmpty)
         tvCalibState = findViewById(R.id.tvCalibState)
         llScores = findViewById(R.id.llScores)
-        cbLoop = findViewById(R.id.cbLoop)
 
         findViewById<View>(R.id.btnOverlayPerm).setOnClickListener {
             try {
@@ -157,7 +154,6 @@ class MainActivity : AppCompatActivity() {
         sbStep.progress = (Prefs.stepMs(this) - 100).coerceIn(0, 900)
         sbHold.progress = (Prefs.holdMs(this) - 20).coerceIn(0, 180)
         sbJitter.progress = Prefs.jitterMs(this).coerceIn(0, 40)
-        cbLoop.isChecked = Prefs.loop(this)
 
         sbStep.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -194,10 +190,6 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        cbLoop.setOnCheckedChangeListener { _, checked ->
-            Prefs.setLoop(this, checked)
-        }
-
         tvStep.text = "每格间隔：${Prefs.stepMs(this)} ms"
         tvHold.text = "按键时长：${Prefs.holdMs(this)} ms"
         tvJitter.text = "模拟手工抖动：±${Prefs.jitterMs(this)} ms"
@@ -230,9 +222,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCalibState() {
         tvCalibState.text = if (KeyLayout.isCustom(this)) {
-            "当前使用自定义校准坐标（8 个按键）"
+            "当前使用自定义校准坐标（${KeyLayout.COUNT} 个按键）"
         } else {
-            "当前使用默认坐标（取自参考截图，第 8 键为推算值，建议校准一次）"
+            "当前使用默认坐标（取自参考截图），第一次用建议校准一次"
         }
     }
 
@@ -293,7 +285,7 @@ class MainActivity : AppCompatActivity() {
         }
         Prefs.setLastScoreId(this, scoreId)
         OverlayService.start(this, scoreId)
-        toast("悬浮窗已打开，切回游戏后点 ▶ 开始")
+        toast("悬浮窗已打开，切回游戏后点 ▶")
     }
 
     private fun importText(uri: Uri) {
@@ -325,12 +317,7 @@ class MainActivity : AppCompatActivity() {
                 toast("没有解析到音符")
                 return
             }
-            val notation = MidiImporter.toNotation(
-                notes,
-                Prefs.rootPc(this),
-                Prefs.stepMs(this),
-                Prefs.useOctaveKey(this)
-            )
+            val notation = MidiImporter.toNotation(notes, Prefs.stepMs(this))
             startActivity(
                 Intent(this, EditorActivity::class.java)
                     .putExtra(EditorActivity.EXTRA_NAME, displayName(uri, "MIDI 乐谱"))
