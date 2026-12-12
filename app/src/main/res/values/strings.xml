@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">竖笛自动弹奏</string>
+    <string name="acc_label">竖笛自动弹奏 · 点击服务</string>
+    <string name="acc_desc">用于在游戏内按乐谱模拟手指点击竖笛按键。本服务只发送点击手势，不读取屏幕内容，不采集任何数据。</string>
+</resources>
